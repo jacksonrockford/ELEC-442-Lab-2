@@ -51,11 +51,22 @@ def numeric_inv_kin(p: np.ndarray, wrist: float, phi_prev: np.ndarray):
 
     # == start student section ==
 
-    # Repeat the update equation from the Numerical Method section until the error is
-    # smaller than success_thresh. Set phi_new = "Fail" if a step breaks the joint
-    # limits, or if attempt_limit steps go by without converging.
+    for updates in range(attempt_limit + 1):
+        if not np.all(np.isfinite(phi_new)) or not num_ik_helper.check_joint_limits(phi_new):
+            return "Fail"
 
-    # tip: use the three helpers above
+        p4, _ = num_ik_helper.forward_kinematics(phi_new)
+        error = np.append(p - p4, wrist - phi_new[3])
+        if np.linalg.norm(error) < success_thresh:
+            break
+        if updates == attempt_limit:
+            return "Fail"
+
+        try:
+            J_inv = num_ik_helper.Inv_Jacobian(phi_new)
+        except np.linalg.LinAlgError:
+            return "Fail"
+        phi_new = phi_new + step_size_scaling * (J_inv @ error)
 
     # ==  end student section  ==
 

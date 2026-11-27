@@ -35,7 +35,7 @@ def geometric_inv_kin(p: np.ndarray, wrist: float, phi_prev: np.ndarray):
 
     # Joint limits in radians, in order [base, shoulder, elbow, wrist] (Lab 2 PDF, joint limits table)
     JOINT_MIN = np.radians([-170, -85, -95, -160])
-    JOINT_MAX = None  # TODO: the maximum joint angles
+    JOINT_MAX = np.radians([170, 85, 75, 160])
 
     # Initialization
     theta   = np.zeros((4, 4), dtype=np.float64)
@@ -73,8 +73,7 @@ def geometric_inv_kin(p: np.ndarray, wrist: float, phi_prev: np.ndarray):
     # Out of reach: the square roots below would be of a negative number
     if C**2 - F**2 < 0:
         print("geometric_inv_kin: target is out of reach")
-        # TODO: return the appropriate result for both outputs
-        pass
+        return "Fail", "Fail"
 
     # ==  end student section  ==
 
@@ -111,20 +110,18 @@ def geometric_inv_kin(p: np.ndarray, wrist: float, phi_prev: np.ndarray):
 
     # == start student section ==
 
-    # Note two additional TODOs above
+    phi_best = "Fail"
+    best_distance = np.inf
+    limit_tol = 1e-12  # Allow roundoff from wrapping angles at a joint limit.
 
-    # Set phi_best to the column of phi_candidates that
-    #   1. is valid (physically achievable), and
-    #   2. of those, is the closest (np.linalg.norm).
-    # If those conditions cannot be met, set phi_best = "Fail".
-
-    # tip: Use the Python Reference, section 1.4 of the Lab PDF
-
-    # hint: chained comparisons, (a < b < c), don't work on NumPy arrays,
-    # compare the sides separately and combine the results
-
-    # Placeholder: Sets phi_best to the first column of phi_candidates
-    phi_best = phi_candidates[:, 0]
+    for i in range(phi_candidates.shape[1]):
+        candidate = phi_candidates[:, i]
+        within_limits = (candidate >= JOINT_MIN - limit_tol) & (candidate <= JOINT_MAX + limit_tol)
+        if np.all(within_limits):
+            distance = np.linalg.norm(candidate - phi_prev)
+            if distance < best_distance:
+                phi_best = candidate
+                best_distance = distance
 
     # ==  end student section  ==
 
