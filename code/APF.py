@@ -126,7 +126,11 @@ with QArm(hardware=int(mode), readMode=0) as myArm:
             The repulsive force.
         """
         # == start student section ==
-        return np.array([0.0, 0.0, 0.0])
+        if rho > rho_0:
+            return np.array([0.0, 0.0, 0.0])
+
+        f_rep = eta * (1/rho - 1/rho_0) * (1/rho**2) * u_hat
+        return f_rep
         # ==  end student section  ==
 
     # --------------------------------------------------------------------------
@@ -154,7 +158,12 @@ with QArm(hardware=int(mode), readMode=0) as myArm:
             The attractive force.
         """
         # == start student section ==
-        return np.array([0.0, 0.0, 0.0])
+        if d <= d_0:
+            f_att = zeta * d * u_goal
+        # far from the goal: constant pull
+        else:
+            f_att = zeta * d_0 * u_goal
+        return f_att
         # ==  end student section  ==
 
     # Distance and direction from the end effector to the destination, stored as a dict
@@ -194,11 +203,20 @@ with QArm(hardware=int(mode), readMode=0) as myArm:
             dist = obstacle["distance"]
             direction = obstacle["direction"]
             # TODO: add this obstacle's repulsive force to f
+            f = f + repulsive_f(dist, direction, eta, rho_0) 
 
         # TODO: add the attractive force toward the destination (destination_vec has the same keys)
-
+        f = f + attractive_f(destination_vec["distance"], destination_vec["direction"], zeta, d_0)
         # TODO: limit the length of f to max_length
+
+        if np.linalg.norm(f) < max_length:
+            return f
+        else: 
+            f = max_length * (f /  np.linalg.norm(f))
+            return f
+
         # hint: use np.linalg.norm(v)
+
 
         # ==  end student section  ==
         return f
@@ -215,8 +233,9 @@ with QArm(hardware=int(mode), readMode=0) as myArm:
 
         # == start student section ==
         # TODO: update destination_vec["distance"] and destination_vec["direction"] for the current p4
-        
-
+        gripper_to_goal = end_pos - p4                 
+        destination_vec["distance"] = np.linalg.norm(gripper_to_goal)
+        destination_vec["direction"] = gripper_to_goal / np.linalg.norm(gripper_to_goal)
         # ==  end student section  ==
 
         if destination_vec["distance"] < success_threshold:
@@ -226,7 +245,9 @@ with QArm(hardware=int(mode), readMode=0) as myArm:
         # TODO: find the total force f with find_forces(), turn it into a joint step using
         # QArm_Interface.Inv_Jacobian(q), and add the step to q.
         # hint: use np.append()
-
+        f = find_forces(obstacle_vecs, destination_vec, alpha)
+        J_inv = QArm_Interface.Inv_Jacobian(q)
+        q = q + J_inv @ np.append(f, 0) 
         # ==  end student section  ==
 
         QArm_Interface.write_to_arm(q)
